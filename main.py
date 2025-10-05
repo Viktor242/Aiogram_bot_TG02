@@ -3,15 +3,23 @@
 import asyncio
 import aiohttp
 import json
+import os
+import logging
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import CommandStart, Command
 from aiogram.types import Message
 import random
+from aiogram.types import Message, FSInputFile
+from deep_translator import GoogleTranslator
+
+logging.basicConfig(level=logging.INFO)
 
 from config import TOKEN
 
 bot = Bot(token=TOKEN, timeout=30)
 dp = Dispatcher()
+
+
 
 @dp.message(CommandStart())
 async def start(message: Message):
@@ -24,6 +32,11 @@ async def start(message: Message):
 /message - Отправить сообщение
 /photo - Получить или отправить фотографию
 /weather - Узнать погоду в случайном городе
+
+🎤 Возможности:
+• Отправь голосовое сообщение - я сохраню его
+• Напиши любой текст - я переведу на английский
+• Отправь фотографию - получу случайную реакцию
 
 Просто выбери команду и я помогу тебе! 😊
     """
@@ -40,8 +53,10 @@ async def help_command(message: Message):
 🔸 /photo - Получить случайную фотографию
 🔸 /weather - Узнать погоду в случайном городе
 
-💡 Также ты можешь:
-• Отправить мне фотографию - я дам случайный комментарий
+🎤 Дополнительные возможности:
+• Отправь голосовое сообщение - сохраню в папку voice/
+• Напиши любой текст - переведу на английский
+• Отправь фотографию - дам случайную реакцию
 
 Попробуй любую команду! 🚀
     """
@@ -66,6 +81,11 @@ async def react_photo(message: Message):
     reactions = ['Ого, какая фотка! 📸', 'Непонятно, что это такое 🤔', 'Не отправляй мне такое больше 😅', 'Классное фото! 👍', 'Интересно! 🤩']
     rand_answer = random.choice(reactions)
     await message.answer(rand_answer)
+    
+    try:
+        await bot.download(message.photo[-1], destination=f'img/{message.photo[-1].file_id}.jpg')
+    except Exception as e:
+        print(f"Ошибка при скачивании фото: {e}")
 
 @dp.message(Command('weather'))
 async def get_weather(message: Message):
@@ -111,10 +131,29 @@ async def get_weather(message: Message):
     except Exception as e:
         await message.answer(f"❌ Неожиданная ошибка: {str(e)}")
 
-@dp.message()
+@dp.message(F.voice)
+async def save_voice(message: Message):
+    try:
+        os.makedirs('voice', exist_ok=True)
+        file_name = f"voice_{message.voice.file_id}.ogg"
+        await bot.download(message.voice, destination=f'voice/{file_name}')
+        await message.answer(f"🎙 Голосовое сохранено как: {file_name}")
+    except Exception as e:
+        await message.answer(f"❌ Ошибка при сохранении: {e}")
+
+@dp.message(F.text)
 async def echo_message(message: Message):
-    if message.text:
-        await message.answer(f"📝 Ты написал: '{message.text}'\n\n💡 Попробуй команды /start, /help, /photo или отправь мне фотографию!")
+    try:
+        # Переводим текст на английский
+        translation = GoogleTranslator(source='auto', target='en').translate(message.text)
+        
+        # Отправляем оригинал и перевод
+        await message.answer(
+            f"📝 Оригинал: '{message.text}'\n"
+            f"🇺🇸 Перевод: '{translation}'"
+        )
+    except Exception as e:
+        await message.answer(f"❌ Ошибка перевода: {e}")
 
 async def main():
     try:
