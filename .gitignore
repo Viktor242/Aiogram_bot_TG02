@@ -1,0 +1,28 @@
+# Токены и конфигурация
+config.py
+.env
+
+# Папки с пользовательскими файлами
+voice/
+img/
+audio/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
